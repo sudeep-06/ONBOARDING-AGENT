@@ -39,6 +39,7 @@ def _setup_app(tmp_path: Path) -> tuple[TestClient, str]:
         repomind_data_dir=tmp_path / "data",
         repomind_temp_dir=tmp_path / "tmp_repos",
         repomind_rate_limit_per_minute=100,
+        auth_required=False,
     )
     services = build_services(settings, embedder=_TestEmbedder())
 

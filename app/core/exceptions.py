@@ -63,3 +63,17 @@ class ResourceLimitError(RepoMindError):
 
     status_code = 413
     error_code = "resource_limit_exceeded"
+
+
+class UnauthorizedError(RepoMindError):
+    """Raised when authentication credentials are missing, expired, or invalid."""
+
+    status_code = 401
+    error_code = "unauthorized"
+
+
+class ForbiddenError(RepoMindError):
+    """Raised when an authenticated user lacks permission for a resource or action."""
+
+    status_code = 403
+    error_code = "forbidden"

@@ -7,7 +7,8 @@ from functools import lru_cache
 
 from app.analysis.pipeline import AnalysisPipeline
 from app.config import Settings, get_settings
-from app.core.security import SlidingWindowRateLimiter
+from app.core.security import RedisSlidingWindowRateLimiter, SlidingWindowRateLimiter
+from app.db.object_storage import LocalObjectStorage, S3ObjectStorage
 from app.db.sqlite import SQLiteStore
 from app.db.vector_store import FAISSVectorStore
 from app.docs.generator import DocumentationGenerator
@@ -28,7 +29,9 @@ class ServiceContainer:
     pipeline: AnalysisPipeline
     qa_service: QAService
     doc_generator: DocumentationGenerator
-    rate_limiter: SlidingWindowRateLimiter
+    rate_limiter: SlidingWindowRateLimiter | RedisSlidingWindowRateLimiter
+    object_storage: object | None = None
+    job_queue: object | None = None
 
 
 def build_services(
@@ -36,19 +39,35 @@ def build_services(
     *,
     embedder: EmbeddingProvider | None = None,
 ) -> ServiceContainer:
+    from app.workers.queue import JobQueue
+
     cfg = settings or get_settings()
     cfg.ensure_directories()
     store = SQLiteStore(cfg.sqlite_db_path)
     vector_store = FAISSVectorStore(cfg.faiss_dir)
+    if cfg.storage_backend == "s3" and cfg.s3_bucket:
+        object_storage: object = S3ObjectStorage(
+            bucket=cfg.s3_bucket, endpoint_url=cfg.s3_endpoint_url
+        )
+    else:
+        object_storage = LocalObjectStorage(cfg.repomind_data_dir / "artifacts")
     emb: EmbeddingProvider = embedder or SentenceTransformerEmbedder(cfg)
     retriever = CodeRetriever(store, vector_store, emb)
     pipeline = AnalysisPipeline(cfg, store)
     qa_service = QAService(cfg, store, retriever)
     doc_generator = DocumentationGenerator(store, pipeline)
-    rate_limiter = SlidingWindowRateLimiter(
-        max_requests=cfg.repomind_rate_limit_per_minute, window_seconds=60
+    rate_limiter: SlidingWindowRateLimiter | RedisSlidingWindowRateLimiter = (
+        RedisSlidingWindowRateLimiter(
+            cfg.repomind_rate_limit_per_minute,
+            window_seconds=60,
+            redis_url=cfg.redis_url,
+        )
+        if cfg.redis_url
+        else SlidingWindowRateLimiter(
+            max_requests=cfg.repomind_rate_limit_per_minute, window_seconds=60
+        )
     )
-    return ServiceContainer(
+    container = ServiceContainer(
         settings=cfg,
         store=store,
         vector_store=vector_store,
@@ -58,7 +77,10 @@ def build_services(
         qa_service=qa_service,
         doc_generator=doc_generator,
         rate_limiter=rate_limiter,
+        object_storage=object_storage,
     )
+    container.job_queue = JobQueue(container)
+    return container
 
 
 @lru_cache(maxsize=1)

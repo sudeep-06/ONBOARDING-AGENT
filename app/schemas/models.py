@@ -53,6 +53,7 @@ class IngestResponse(BaseModel):
 
 class RepoMetadata(BaseModel):
     repo_id: str
+    owner_id: str | None = None
     owner: str
     name: str
     canonical_url: str

@@ -44,6 +44,24 @@ class Settings(BaseSettings):
     repomind_rate_limit_per_minute: int = Field(default=60, ge=5, le=600)
     repomind_request_timeout_seconds: int = Field(default=60, ge=5, le=300)
 
+    # Authentication & multi-tenancy
+    auth_required: bool = True
+    jwt_secret_key: SecretStr = Field(
+        default_factory=lambda: SecretStr("repomind-dev-secret-change-in-production")
+    )
+    jwt_expire_minutes: int = Field(default=60, ge=5, le=10080)
+
+    # Background job queue (optional Redis/RQ; falls back to in-process threads)
+    redis_url: str | None = None
+
+    # Scalable storage backends (zero-budget local defaults)
+    db_backend: Literal["sqlite", "postgres"] = "sqlite"
+    vector_backend: Literal["faiss", "pgvector"] = "faiss"
+    storage_backend: Literal["local", "s3"] = "local"
+    postgres_dsn: SecretStr | None = None
+    s3_bucket: str | None = None
+    s3_endpoint_url: str | None = None
+
     # External APIs (optional)
     github_token: SecretStr | None = None
     github_api_base_url: str = "https://api.github.com"

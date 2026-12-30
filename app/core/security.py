@@ -220,3 +220,55 @@ class SlidingWindowRateLimiter:
                     f"Rate limit exceeded ({self.max_requests} requests/{self.window_seconds}s)."
                 )
             bucket.append(now)
+
+
+class RedisSlidingWindowRateLimiter:
+    """Multi-worker Redis sliding-window rate limiter with in-memory fallback."""
+
+    def __init__(
+        self,
+        max_requests: int,
+        *,
+        window_seconds: int = 60,
+        redis_url: str | None = None,
+    ) -> None:
+        self.max_requests = max_requests
+        self.window_seconds = window_seconds
+        self.redis_url = redis_url
+        self._fallback = SlidingWindowRateLimiter(max_requests, window_seconds=window_seconds)
+        self._redis: object | None = None
+        if redis_url:
+            try:
+                from redis import Redis  # type: ignore[import-not-found]
+
+                self._redis = Redis.from_url(redis_url, socket_timeout=1.0)
+            except Exception:
+                self._redis = None
+
+    @property
+    def backend_name(self) -> str:
+        return "redis" if self._redis is not None else "in-memory"
+
+    def check(self, key: str) -> None:
+        if self._redis is None:
+            self._fallback.check(key)
+            return
+        try:
+            now = time.time()
+            cutoff = now - self.window_seconds
+            rkey = f"repomind:rl:{key}"
+            pipe = self._redis.pipeline()  # type: ignore[attr-defined]
+            pipe.zremrangebyscore(rkey, 0, cutoff)
+            pipe.zadd(rkey, {f"{now:.6f}": now})
+            pipe.zcard(rkey)
+            pipe.expire(rkey, self.window_seconds + 5)
+            results = pipe.execute()
+            count = int(results[2])
+            if count > self.max_requests:
+                raise RateLimitError(
+                    f"Rate limit exceeded ({self.max_requests} requests/{self.window_seconds}s)."
+                )
+        except RateLimitError:
+            raise
+        except Exception:
+            self._fallback.check(key)

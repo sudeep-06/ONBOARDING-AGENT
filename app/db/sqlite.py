@@ -11,6 +11,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from app.schemas.auth import ApiKeyInfo, UserProfile, UserRole
+from app.schemas.jobs import JobRecord, JobStatus
 from app.schemas.models import (
     ApiEndpointRecord,
     DependencyEdge,
@@ -137,9 +139,45 @@ CREATE TABLE IF NOT EXISTS qa_history (
 CREATE INDEX IF NOT EXISTS idx_files_repo ON files(repo_id);
 CREATE INDEX IF NOT EXISTS idx_symbols_repo ON symbols(repo_id);
 CREATE INDEX IF NOT EXISTS idx_symbols_file ON symbols(repo_id, file_path);
+CREATE TABLE IF NOT EXISTS users (
+    user_id TEXT PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'member',
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS api_keys (
+    key_id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    key_prefix TEXT NOT NULL,
+    key_hash TEXT NOT NULL UNIQUE,
+    revoked INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(user_id) REFERENCES users(user_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS jobs (
+    job_id TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL,
+    repo_url TEXT NOT NULL,
+    repo_id TEXT,
+    status TEXT NOT NULL DEFAULT 'queued',
+    stage TEXT NOT NULL DEFAULT 'queued',
+    progress_pct INTEGER NOT NULL DEFAULT 0,
+    message TEXT,
+    error_message TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_endpoints_repo ON api_endpoints(repo_id);
 CREATE INDEX IF NOT EXISTS idx_deps_repo ON dependencies(repo_id);
 CREATE INDEX IF NOT EXISTS idx_qa_repo ON qa_history(repo_id);
+CREATE INDEX IF NOT EXISTS idx_api_keys_user ON api_keys(user_id);
+CREATE INDEX IF NOT EXISTS idx_jobs_owner ON jobs(owner_id);
 """
 
 
@@ -177,9 +215,16 @@ class SQLiteStore:
             conn.close()
 
     def initialize(self) -> None:
-        """Create tables and indexes if they do not exist."""
+        """Create tables and indexes if they do not exist, applying safe migrations."""
         with self._lock, self._connect() as conn:
             conn.executescript(_SCHEMA_SQL)
+            cols = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(repositories)").fetchall()
+            }
+            if "owner_id" not in cols:
+                conn.execute("ALTER TABLE repositories ADD COLUMN owner_id TEXT")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_repos_owner ON repositories(owner_id)")
 
     def upsert_repository(self, repo: RepoMetadata) -> None:
         """Insert or update a repository metadata record."""
@@ -189,12 +234,13 @@ class SQLiteStore:
             conn.execute(
                 """
                 INSERT INTO repositories (
-                    repo_id, owner, name, canonical_url, description, default_branch,
+                    repo_id, owner_id, owner, name, canonical_url, description, default_branch,
                     stars, forks, primary_language, size_kb, status, error_message,
                     total_files, total_lines, indexed_chunks, processing_time_ms,
                     created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(repo_id) DO UPDATE SET
+                    owner_id = COALESCE(excluded.owner_id, repositories.owner_id),
                     description = excluded.description,
                     default_branch = excluded.default_branch,
                     stars = excluded.stars,
@@ -211,6 +257,7 @@ class SQLiteStore:
                 """,
                 (
                     repo.repo_id,
+                    repo.owner_id,
                     repo.owner,
                     repo.name,
                     repo.canonical_url,
@@ -276,8 +323,10 @@ class SQLiteStore:
         return json.loads(row["frameworks_json"]), json.loads(row["dependencies_json"])
 
     def _row_to_repo(self, row: sqlite3.Row) -> RepoMetadata:
+        row_keys = row.keys()
         return RepoMetadata(
             repo_id=row["repo_id"],
+            owner_id=row["owner_id"] if "owner_id" in row_keys else None,
             owner=row["owner"],
             name=row["name"],
             canonical_url=row["canonical_url"],
@@ -305,11 +354,17 @@ class SQLiteStore:
             ).fetchone()
         return self._row_to_repo(row) if row is not None else None
 
-    def list_repositories(self) -> list[RepoMetadata]:
+    def list_repositories(self, *, owner_id: str | None = None) -> list[RepoMetadata]:
         with self._connect() as conn:
-            rows = conn.execute(
-                "SELECT * FROM repositories ORDER BY updated_at DESC",
-            ).fetchall()
+            if owner_id is not None:
+                rows = conn.execute(
+                    "SELECT * FROM repositories WHERE owner_id = ? ORDER BY updated_at DESC",
+                    (owner_id,),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM repositories ORDER BY updated_at DESC",
+                ).fetchall()
         return [self._row_to_repo(row) for row in rows]
 
     def delete_repository(self, repo_id: str) -> bool:
@@ -620,3 +675,227 @@ class SQLiteStore:
             }
             for row in rows
         ]
+
+    # --- Users & RBAC ---
+
+    def create_user(
+        self,
+        *,
+        user_id: str,
+        email: str,
+        password_hash: str,
+        role: UserRole = UserRole.MEMBER,
+    ) -> UserProfile:
+        now = _utc_now_iso()
+        normalized_email = email.strip().lower()
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO users (user_id, email, password_hash, role, is_active, created_at)
+                VALUES (?, ?, ?, ?, 1, ?)
+                """,
+                (user_id, normalized_email, password_hash, role.value, now),
+            )
+        return UserProfile(
+            user_id=user_id,
+            email=normalized_email,
+            role=role,
+            is_active=True,
+            created_at=_parse_iso(now),
+        )
+
+    def get_user_by_email(self, email: str) -> tuple[UserProfile, str] | None:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM users WHERE email = ?",
+                (email.strip().lower(),),
+            ).fetchone()
+        if row is None:
+            return None
+        profile = UserProfile(
+            user_id=row["user_id"],
+            email=row["email"],
+            role=UserRole(row["role"]),
+            is_active=bool(row["is_active"]),
+            created_at=_parse_iso(row["created_at"]),
+        )
+        return profile, str(row["password_hash"])
+
+    def get_user_by_id(self, user_id: str) -> UserProfile | None:
+        with self._connect() as conn:
+            row = conn.execute("SELECT * FROM users WHERE user_id = ?", (user_id,)).fetchone()
+        if row is None:
+            return None
+        return UserProfile(
+            user_id=row["user_id"],
+            email=row["email"],
+            role=UserRole(row["role"]),
+            is_active=bool(row["is_active"]),
+            created_at=_parse_iso(row["created_at"]),
+        )
+
+    # --- API Keys ---
+
+    def create_api_key(
+        self,
+        *,
+        key_id: str,
+        user_id: str,
+        name: str,
+        key_prefix: str,
+        key_hash: str,
+    ) -> ApiKeyInfo:
+        now = _utc_now_iso()
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO api_keys (
+                    key_id, user_id, name, key_prefix, key_hash, revoked, created_at
+                ) VALUES (?, ?, ?, ?, ?, 0, ?)
+                """,
+                (key_id, user_id, name, key_prefix, key_hash, now),
+            )
+        return ApiKeyInfo(
+            key_id=key_id,
+            name=name,
+            key_prefix=key_prefix,
+            created_at=_parse_iso(now),
+            revoked=False,
+        )
+
+    def get_user_by_api_key_hash(self, key_hash: str) -> UserProfile | None:
+        with self._connect() as conn:
+            row = conn.execute(
+                """
+                SELECT u.* FROM api_keys k
+                JOIN users u ON u.user_id = k.user_id
+                WHERE k.key_hash = ? AND k.revoked = 0 AND u.is_active = 1
+                """,
+                (key_hash,),
+            ).fetchone()
+        if row is None:
+            return None
+        return UserProfile(
+            user_id=row["user_id"],
+            email=row["email"],
+            role=UserRole(row["role"]),
+            is_active=bool(row["is_active"]),
+            created_at=_parse_iso(row["created_at"]),
+        )
+
+    def list_api_keys(self, user_id: str) -> list[ApiKeyInfo]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM api_keys WHERE user_id = ? ORDER BY created_at DESC",
+                (user_id,),
+            ).fetchall()
+        return [
+            ApiKeyInfo(
+                key_id=row["key_id"],
+                name=row["name"],
+                key_prefix=row["key_prefix"],
+                created_at=_parse_iso(row["created_at"]),
+                revoked=bool(row["revoked"]),
+            )
+            for row in rows
+        ]
+
+    def revoke_api_key(self, key_id: str, *, user_id: str) -> bool:
+        with self._lock, self._connect() as conn:
+            cursor = conn.execute(
+                "UPDATE api_keys SET revoked = 1 WHERE key_id = ? AND user_id = ?",
+                (key_id, user_id),
+            )
+        return cursor.rowcount > 0
+
+    # --- Background Jobs ---
+
+    def _row_to_job(self, row: sqlite3.Row) -> JobRecord:
+        return JobRecord(
+            job_id=row["job_id"],
+            owner_id=row["owner_id"],
+            repo_url=row["repo_url"],
+            repo_id=row["repo_id"],
+            status=JobStatus(row["status"]),
+            stage=row["stage"],
+            progress_pct=int(row["progress_pct"]),
+            message=row["message"],
+            error_message=row["error_message"],
+            created_at=_parse_iso(row["created_at"]),
+            updated_at=_parse_iso(row["updated_at"]),
+        )
+
+    def create_job(self, *, job_id: str, owner_id: str, repo_url: str) -> JobRecord:
+        now = _utc_now_iso()
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO jobs (
+                    job_id, owner_id, repo_url, status, stage, progress_pct,
+                    created_at, updated_at
+                ) VALUES (?, ?, ?, 'queued', 'queued', 0, ?, ?)
+                """,
+                (job_id, owner_id, repo_url, now, now),
+            )
+        return JobRecord(
+            job_id=job_id,
+            owner_id=owner_id,
+            repo_url=repo_url,
+            status=JobStatus.QUEUED,
+            stage="queued",
+            progress_pct=0,
+            created_at=_parse_iso(now),
+            updated_at=_parse_iso(now),
+        )
+
+    def update_job(
+        self,
+        job_id: str,
+        *,
+        status: JobStatus | None = None,
+        stage: str | None = None,
+        progress_pct: int | None = None,
+        repo_id: str | None = None,
+        message: str | None = None,
+        error_message: str | None = None,
+    ) -> JobRecord | None:
+        existing = self.get_job(job_id)
+        if existing is None:
+            return None
+        new_status = status or existing.status
+        new_stage = stage if stage is not None else existing.stage
+        new_pct = progress_pct if progress_pct is not None else existing.progress_pct
+        new_repo_id = repo_id if repo_id is not None else existing.repo_id
+        new_msg = message if message is not None else existing.message
+        new_err = error_message if error_message is not None else existing.error_message
+        now = _utc_now_iso()
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                """
+                UPDATE jobs
+                SET status = ?, stage = ?, progress_pct = ?, repo_id = ?,
+                    message = ?, error_message = ?, updated_at = ?
+                WHERE job_id = ?
+                """,
+                (new_status.value, new_stage, new_pct, new_repo_id, new_msg, new_err, now, job_id),
+            )
+        return self.get_job(job_id)
+
+    def get_job(self, job_id: str) -> JobRecord | None:
+        with self._connect() as conn:
+            row = conn.execute("SELECT * FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
+        return self._row_to_job(row) if row is not None else None
+
+    def list_jobs(self, *, owner_id: str | None = None, limit: int = 50) -> list[JobRecord]:
+        with self._connect() as conn:
+            if owner_id is not None:
+                rows = conn.execute(
+                    "SELECT * FROM jobs WHERE owner_id = ? ORDER BY created_at DESC LIMIT ?",
+                    (owner_id, limit),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM jobs ORDER BY created_at DESC LIMIT ?",
+                    (limit,),
+                ).fetchall()
+        return [self._row_to_job(row) for row in rows]

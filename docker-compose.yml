@@ -1,0 +1,76 @@
+services:
+  api:
+    build: .
+    container_name: repomind-api
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env.example
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      DB_BACKEND: sqlite
+      VECTOR_BACKEND: faiss
+      STORAGE_BACKEND: local
+      REPOMIND_DATA_DIR: /app/data
+      AUTH_REQUIRED: "true"
+    volumes:
+      - repomind_data:/app/data
+    depends_on:
+      - redis
+    restart: unless-stopped
+
+  worker:
+    build: .
+    container_name: repomind-worker
+    command: ["rq", "worker", "repomind", "--url", "redis://redis:6379/0"]
+    env_file:
+      - .env.example
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      REPOMIND_DATA_DIR: /app/data
+    volumes:
+      - repomind_data:/app/data
+    depends_on:
+      - redis
+    restart: unless-stopped
+
+  ui:
+    build: .
+    container_name: repomind-ui
+    command: ["streamlit", "run", "frontend/streamlit_app.py", "--server.address=0.0.0.0", "--server.port=8501"]
+    ports:
+      - "8501:8501"
+    environment:
+      REPOMIND_MODE: api
+      REPOMIND_API_URL: http://api:8000
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: repomind-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: repomind-postgres
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_DB: repomind
+      POSTGRES_USER: repomind
+      POSTGRES_PASSWORD: change-me-in-production
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./app/db/migrations/001_postgres_pgvector.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
+    ports:
+      - "5432:5432"
+    restart: unless-stopped
+
+volumes:
+  repomind_data:
+  redis_data:
+  pg_data:

@@ -1,0 +1,11 @@
+title = "RepoMind Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allow synthetic placeholder keys in tests and example configs"
+paths = [
+    '''\.env\.example$''',
+    '''tests/.*\.py$''',
+]

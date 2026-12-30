@@ -25,10 +25,23 @@ jobs:
           pip install fastapi uvicorn pydantic pydantic-settings httpx networkx pyvis faiss-cpu numpy tree-sitter tree-sitter-javascript tree-sitter-typescript python-dotenv pytest pytest-asyncio ruff bandit
 
       - name: Lint with Ruff
-        run: ruff check app tests evaluation
+        run: ruff check app tests evaluation frontend
 
       - name: Security scan with Bandit
-        run: bandit -r app -q
+        run: bandit -r app frontend -q
 
       - name: Run unit and integration tests
         run: pytest -v
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml

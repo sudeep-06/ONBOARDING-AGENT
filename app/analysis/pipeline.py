@@ -8,8 +8,10 @@ from collections.abc import Callable
 from pathlib import Path
 
 from app.analysis.api_extractor import extract_js_ts_endpoints, extract_python_endpoints
+from app.analysis.call_graph import build_call_graph_edges
 from app.analysis.detector import classify_file_role, detect_frameworks, extract_dependencies
 from app.analysis.graph_builder import build_dependency_edges, build_graph_response
+from app.analysis.multilang_parser import parse_extended_language
 from app.analysis.python_parser import parse_python_source
 from app.analysis.treesitter_parser import parse_js_ts_source
 from app.config import Settings
@@ -78,9 +80,18 @@ class AnalysisPipeline:
                     rec.is_entry_point = True
                 all_endpoints.extend(extract_js_ts_endpoints(rec.path, scanned.content))
 
+            elif (parsed_ext := parse_extended_language(rec.path, rec.language, scanned.content)):
+                all_symbols.extend(parsed_ext.symbols)
+                if parsed_ext.is_entry_point or rec.role == "entrypoint":
+                    rec.is_entry_point = True
+
         file_records = [f.record for f in scan.files]
         file_paths = {f.path for f in file_records}
         edges = build_dependency_edges(file_paths, python_imports, js_imports)
+        call_edges = build_call_graph_edges(
+            all_symbols, {f.record.path: f.content for f in scan.files}
+        )
+        edges.extend(call_edges)
         dependencies = extract_dependencies(scan.files)
         frameworks = detect_frameworks(dependencies, scan.files)
 
@@ -121,19 +132,31 @@ class AnalysisPipeline:
         self,
         repo_url: str,
         *,
+        owner_id: str | None = None,
         index_callback: IndexCallback | None = None,
+        progress_callback: Callable[[str, int, str], None] | None = None,
     ) -> AnalysisSummary:
         """Validate URL, fetch GitHub metadata, safely clone, analyze, and clean up."""
+        def _report(stage: str, pct: int, msg: str) -> None:
+            if progress_callback is not None:
+                progress_callback(stage, pct, msg)
+
+        _report("validating", 10, "Validating GitHub URL and fetching metadata")
         parsed = validate_github_url(repo_url)
         meta = await self.github.fetch_metadata(parsed)
+        meta.owner_id = owner_id
         meta.status = RepoStatus.ANALYZING
         self.store.upsert_repository(meta)
 
         try:
+            _report("cloning", 25, f"Cloning {parsed.owner}/{parsed.repo} safely")
             with self.cloner.cloned_repo(parsed, expected_size_kb=meta.size_kb) as repo_path:
-                return self.analyze_local_directory(
+                _report("analyzing", 55, "Scanning files, AST, endpoints, and dependency graph")
+                summary = self.analyze_local_directory(
                     repo_path, meta, index_callback=index_callback
                 )
+                _report("completed", 100, "Analysis complete")
+                return summary
         except Exception as exc:
             self.store.update_repo_status(
                 meta.repo_id,
