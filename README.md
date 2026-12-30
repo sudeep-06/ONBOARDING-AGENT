@@ -43,6 +43,31 @@ For **Streamlit Community Cloud**, set `REPOMIND_MODE=embedded` in app secrets/e
 - FastAPI CORS allowlist, request-size limit, sliding-window rate limiter, security headers, and sanitized errors.
 - Prompt-injection fencing (`<repository_code>` tags), Pydantic JSON validation, and citation verification against SQLite.
 
+## Golden Dataset Evaluation (50 Questions, 3 Public Repos)
+
+Evaluated with [evaluation/run_golden_eval.py](evaluation/run_golden_eval.py) against [evaluation/golden_dataset.json](evaluation/golden_dataset.json) (17 questions on `pallets/click`, 17 on `pallets/flask`, 16 on `psf/requests`) using shallow clones on Apple Silicon (`arm64`), 8 GB RAM, Python 3.11.15 (2026-12-30).
+
+| Embedder | Repository | Questions | Files | Chunks | Index Time | Recall@5 | Precision@5 | Citation Accuracy |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `ollama:nomic-embed-text:latest` | `pallets/click` | 17 | 228 | 1,337 | 158.6 s | 0.7059 | 0.3294 | 1.0000 |
+| `ollama:nomic-embed-text:latest` | `pallets/flask` | 17 | 226 | 1,029 | 157.6 s | 0.9412 | 0.3765 | 1.0000 |
+| `ollama:nomic-embed-text:latest` | `psf/requests` | 16 | 113 | 457 | 79.6 s | 0.8750 | 0.4625 | 1.0000 |
+| **`ollama:nomic-embed-text:latest`** | **Overall** | **50** | **567** | **2,823** | **398.3 s** | **0.8400** | **0.3880** | **1.0000** |
+| `lexical-hash-1024` (baseline) | Overall | 50 | 567 | 2,823 | 5.2 s | 0.3900 | 0.1200 | 1.0000 |
+
+### Honest Caveats
+- **Precision@5 ceiling:** Most questions have 1–2 expected files, so returning 5 chunks naturally caps Precision@5 even when the right file appears at rank 1 (chunk-level retrieval can also return multiple chunks from the same file or test/doc files).
+- **Citation Accuracy definition:** `1.0000` measures structural validity (every returned `file_path:start_line-end_line` exists within the indexed file's real line bounds in SQLite) — it does **not** grade semantic correctness of a generated LLM prose answer.
+- **Embedder note:** Dense neural numbers were measured with local Ollama `nomic-embed-text:latest` (274 MB) rather than `sentence-transformers/all-MiniLM-L6-v2` (not installed in `.venv` during this run).
+- **Indexing speed:** Local CPU/Metal embedding of 2,823 chunks took ~6.6 minutes across all 3 repos on an 8 GB RAM Mac; smaller repos or GPU hosts are significantly faster.
+- **Language scope:** All 3 golden repos are Python; multi-language retrieval accuracy (JS/TS, Java, Go, Rust, C++) is not yet represented in this dataset.
+- **Dataset authorship:** Questions and expected file paths were written against real cloned `HEAD` snapshots on 2026-12-30; future upstream refactors may move files.
+
+Reproduce:
+```bash
+python -m evaluation.run_golden_eval --embedder ollama --ollama-model nomic-embed-text:latest --repos-dir /tmp/repomind_golden_repos
+```
+
 ## Verification
 ```bash
 pytest -v

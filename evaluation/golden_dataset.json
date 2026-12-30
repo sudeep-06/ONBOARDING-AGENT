@@ -1,0 +1,352 @@
+[
+  {
+    "id": "click-01",
+    "repo": "click",
+    "repo_url": "https://github.com/pallets/click",
+    "question": "Where are the core Command, Group, and Context classes defined?",
+    "expected_files": ["src/click/core.py"]
+  },
+  {
+    "id": "click-02",
+    "repo": "click",
+    "repo_url": "https://github.com/pallets/click",
+    "question": "Where are the @click.command, @click.option, and @click.argument decorators implemented?",
+    "expected_files": ["src/click/decorators.py"]
+  },
+  {
+    "id": "click-03",
+    "repo": "click",
+    "repo_url": "https://github.com/pallets/click",
+    "question": "How does Click define parameter types like Choice, Path, File, and IntRange?",
+    "expected_files": ["src/click/types.py"]
+  },
+  {
+    "id": "click-04",
+    "repo": "click",
+    "repo_url": "https://github.com/pallets/click",
+    "question": "Where are Click's custom CLI exception classes such as ClickException and UsageError defined?",
+    "expected_files": ["src/click/exceptions.py"]
+  },
+  {
+    "id": "click-05",
+    "repo": "click",
+    "repo_url": "https://github.com/pallets/click",
+    "question": "How does Click format help text and usage output with HelpFormatter?",
+    "expected_files": ["src/click/formatting.py"]
+  },
+  {
+    "id": "click-06",
+    "repo": "click",
+    "repo_url": "https://github.com/pallets/click",
+    "question": "Where is get_current_context and the thread-local context stack stored?",
+    "expected_files": ["src/click/globals.py"]
+  },
+  {
+    "id": "click-07",
+    "repo": "click",
+    "repo_url": "https://github.com/pallets/click",
+    "question": "How does Click implement bash, zsh, and fish shell autocompletion?",
+    "expected_files": ["src/click/shell_completion.py"]
+  },
+  {
+    "id": "click-08",
+    "repo": "click",
+    "repo_url": "https://github.com/pallets/click",
+    "question": "Where are terminal UI helpers like prompt, confirm, secho, and progressbar defined?",
+    "expected_files": ["src/click/termui.py", "src/click/_termui_impl.py"]
+  },
+  {
+    "id": "click-09",
+    "repo": "click",
+    "repo_url": "https://github.com/pallets/click",
+    "question": "How does Click provide CliRunner for unit testing command-line apps?",
+    "expected_files": ["src/click/testing.py"]
+  },
+  {
+    "id": "click-10",
+    "repo": "click",
+    "repo_url": "https://github.com/pallets/click",
+    "question": "Where are echo, style, format_filename, and get_app_dir utilities implemented?",
+    "expected_files": ["src/click/utils.py"]
+  },
+  {
+    "id": "click-11",
+    "repo": "click",
+    "repo_url": "https://github.com/pallets/click",
+    "question": "How does Click handle cross-platform stream compatibility and ANSI color stripping?",
+    "expected_files": ["src/click/_compat.py"]
+  },
+  {
+    "id": "click-12",
+    "repo": "click",
+    "repo_url": "https://github.com/pallets/click",
+    "question": "Where is Windows console Unicode stream handling implemented?",
+    "expected_files": ["src/click/_winconsole.py"]
+  },
+  {
+    "id": "click-13",
+    "repo": "click",
+    "repo_url": "https://github.com/pallets/click",
+    "question": "How does Click wrap long text paragraphs in help output?",
+    "expected_files": ["src/click/_textwrap.py"]
+  },
+  {
+    "id": "click-14",
+    "repo": "click",
+    "repo_url": "https://github.com/pallets/click",
+    "question": "Where are the public top-level symbols re-exported when importing click?",
+    "expected_files": ["src/click/__init__.py"]
+  },
+  {
+    "id": "click-15",
+    "repo": "click",
+    "repo_url": "https://github.com/pallets/click",
+    "question": "How does Click implement interactive progress bars and editors under the hood?",
+    "expected_files": ["src/click/_termui_impl.py"]
+  },
+  {
+    "id": "click-16",
+    "repo": "click",
+    "repo_url": "https://github.com/pallets/click",
+    "question": "Where is the UNSET sentinel or internal helper utilities for click defined?",
+    "expected_files": ["src/click/_utils.py", "src/click/_base_utils.py"]
+  },
+  {
+    "id": "click-17",
+    "repo": "click",
+    "repo_url": "https://github.com/pallets/click",
+    "question": "Where does Click handle BadParameter and MissingParameter validation errors?",
+    "expected_files": ["src/click/exceptions.py"]
+  },
+  {
+    "id": "flask-01",
+    "repo": "flask",
+    "repo_url": "https://github.com/pallets/flask",
+    "question": "Where is the main Flask WSGI application class and request dispatch lifecycle defined?",
+    "expected_files": ["src/flask/app.py", "src/flask/sansio/app.py"]
+  },
+  {
+    "id": "flask-02",
+    "repo": "flask",
+    "repo_url": "https://github.com/pallets/flask",
+    "question": "How are Blueprints implemented and registered onto a Flask app?",
+    "expected_files": ["src/flask/blueprints.py", "src/flask/sansio/blueprints.py"]
+  },
+  {
+    "id": "flask-03",
+    "repo": "flask",
+    "repo_url": "https://github.com/pallets/flask",
+    "question": "Where is the Flask CLI command loader and `flask run` command implemented?",
+    "expected_files": ["src/flask/cli.py"]
+  },
+  {
+    "id": "flask-04",
+    "repo": "flask",
+    "repo_url": "https://github.com/pallets/flask",
+    "question": "How does Flask load configuration from Python files, dicts, and environment variables?",
+    "expected_files": ["src/flask/config.py"]
+  },
+  {
+    "id": "flask-05",
+    "repo": "flask",
+    "repo_url": "https://github.com/pallets/flask",
+    "question": "Where are AppContext and RequestContext context managers implemented?",
+    "expected_files": ["src/flask/ctx.py"]
+  },
+  {
+    "id": "flask-06",
+    "repo": "flask",
+    "repo_url": "https://github.com/pallets/flask",
+    "question": "Where are the current_app, g, request, and session context local proxies defined?",
+    "expected_files": ["src/flask/globals.py"]
+  },
+  {
+    "id": "flask-07",
+    "repo": "flask",
+    "repo_url": "https://github.com/pallets/flask",
+    "question": "Where are helper functions like url_for, redirect, abort, flash, and send_file implemented?",
+    "expected_files": ["src/flask/helpers.py"]
+  },
+  {
+    "id": "flask-08",
+    "repo": "flask",
+    "repo_url": "https://github.com/pallets/flask",
+    "question": "How does Flask serialize and deserialize JSON responses using JSONProvider?",
+    "expected_files": ["src/flask/json/provider.py", "src/flask/json/__init__.py"]
+  },
+  {
+    "id": "flask-09",
+    "repo": "flask",
+    "repo_url": "https://github.com/pallets/flask",
+    "question": "Where are tagged JSON serializers for session cookies implemented?",
+    "expected_files": ["src/flask/json/tag.py"]
+  },
+  {
+    "id": "flask-10",
+    "repo": "flask",
+    "repo_url": "https://github.com/pallets/flask",
+    "question": "How does Flask configure its default logger and request error logging handler?",
+    "expected_files": ["src/flask/logging.py"]
+  },
+  {
+    "id": "flask-11",
+    "repo": "flask",
+    "repo_url": "https://github.com/pallets/flask",
+    "question": "Where is SecureCookieSessionInterface implemented for signed cookie sessions?",
+    "expected_files": ["src/flask/sessions.py"]
+  },
+  {
+    "id": "flask-12",
+    "repo": "flask",
+    "repo_url": "https://github.com/pallets/flask",
+    "question": "Where are Blinker signals like request_started and got_request_exception declared?",
+    "expected_files": ["src/flask/signals.py"]
+  },
+  {
+    "id": "flask-13",
+    "repo": "flask",
+    "repo_url": "https://github.com/pallets/flask",
+    "question": "How does Flask integrate Jinja2 template loading and render_template?",
+    "expected_files": ["src/flask/templating.py"]
+  },
+  {
+    "id": "flask-14",
+    "repo": "flask",
+    "repo_url": "https://github.com/pallets/flask",
+    "question": "Where are FlaskClient and FlaskCliRunner for testing Flask applications defined?",
+    "expected_files": ["src/flask/testing.py"]
+  },
+  {
+    "id": "flask-15",
+    "repo": "flask",
+    "repo_url": "https://github.com/pallets/flask",
+    "question": "Where are class-based View and MethodView implementations located?",
+    "expected_files": ["src/flask/views.py"]
+  },
+  {
+    "id": "flask-16",
+    "repo": "flask",
+    "repo_url": "https://github.com/pallets/flask",
+    "question": "Where are Flask's Request and Response wrapper classes defined?",
+    "expected_files": ["src/flask/wrappers.py"]
+  },
+  {
+    "id": "flask-17",
+    "repo": "flask",
+    "repo_url": "https://github.com/pallets/flask",
+    "question": "Where is the shared sans-I/O Scaffold base class for App and Blueprint route decorators?",
+    "expected_files": ["src/flask/sansio/scaffold.py"]
+  },
+  {
+    "id": "req-01",
+    "repo": "requests",
+    "repo_url": "https://github.com/psf/requests",
+    "question": "Where are the top-level get, post, put, patch, and delete API functions defined?",
+    "expected_files": ["src/requests/api.py"]
+  },
+  {
+    "id": "req-02",
+    "repo": "requests",
+    "repo_url": "https://github.com/psf/requests",
+    "question": "Where is the Session class managing persistent cookies, headers, and redirects?",
+    "expected_files": ["src/requests/sessions.py"]
+  },
+  {
+    "id": "req-03",
+    "repo": "requests",
+    "repo_url": "https://github.com/psf/requests",
+    "question": "Where are HTTPAdapter and urllib3 connection pool management implemented?",
+    "expected_files": ["src/requests/adapters.py"]
+  },
+  {
+    "id": "req-04",
+    "repo": "requests",
+    "repo_url": "https://github.com/psf/requests",
+    "question": "Where are Request, PreparedRequest, and Response models defined?",
+    "expected_files": ["src/requests/models.py"]
+  },
+  {
+    "id": "req-05",
+    "repo": "requests",
+    "repo_url": "https://github.com/psf/requests",
+    "question": "How does Requests implement HTTPBasicAuth, HTTPDigestAuth, and HTTPProxyAuth?",
+    "expected_files": ["src/requests/auth.py"]
+  },
+  {
+    "id": "req-06",
+    "repo": "requests",
+    "repo_url": "https://github.com/psf/requests",
+    "question": "Where is RequestsCookieJar and cookie conversion logic implemented?",
+    "expected_files": ["src/requests/cookies.py"]
+  },
+  {
+    "id": "req-07",
+    "repo": "requests",
+    "repo_url": "https://github.com/psf/requests",
+    "question": "Where are RequestException, HTTPError, ConnectionError, and Timeout defined?",
+    "expected_files": ["src/requests/exceptions.py"]
+  },
+  {
+    "id": "req-08",
+    "repo": "requests",
+    "repo_url": "https://github.com/psf/requests",
+    "question": "How does Requests register and dispatch response hooks?",
+    "expected_files": ["src/requests/hooks.py"]
+  },
+  {
+    "id": "req-09",
+    "repo": "requests",
+    "repo_url": "https://github.com/psf/requests",
+    "question": "Where is the CaseInsensitiveDict used for HTTP headers implemented?",
+    "expected_files": ["src/requests/structures.py"]
+  },
+  {
+    "id": "req-10",
+    "repo": "requests",
+    "repo_url": "https://github.com/psf/requests",
+    "question": "Where are HTTP status code lookup constants like codes.ok defined?",
+    "expected_files": ["src/requests/status_codes.py"]
+  },
+  {
+    "id": "req-11",
+    "repo": "requests",
+    "repo_url": "https://github.com/psf/requests",
+    "question": "Where are proxy resolution, netrc auth, and encoding helper utilities implemented?",
+    "expected_files": ["src/requests/utils.py"]
+  },
+  {
+    "id": "req-12",
+    "repo": "requests",
+    "repo_url": "https://github.com/psf/requests",
+    "question": "Where does Requests locate the default CA certificate bundle via certifi?",
+    "expected_files": ["src/requests/certs.py"]
+  },
+  {
+    "id": "req-13",
+    "repo": "requests",
+    "repo_url": "https://github.com/psf/requests",
+    "question": "Where are environment diagnostics and dependency version reporting for bug reports defined?",
+    "expected_files": ["src/requests/help.py"]
+  },
+  {
+    "id": "req-14",
+    "repo": "requests",
+    "repo_url": "https://github.com/psf/requests",
+    "question": "Where are compatibility imports for urllib, json, and standard library modules kept?",
+    "expected_files": ["src/requests/compat.py"]
+  },
+  {
+    "id": "req-15",
+    "repo": "requests",
+    "repo_url": "https://github.com/psf/requests",
+    "question": "Where are internal header validation helpers like check_header_validity implemented?",
+    "expected_files": ["src/requests/_internal_utils.py"]
+  },
+  {
+    "id": "req-16",
+    "repo": "requests",
+    "repo_url": "https://github.com/psf/requests",
+    "question": "Where is the package version metadata stored for requests?",
+    "expected_files": ["src/requests/__version__.py"]
+  }
+]
