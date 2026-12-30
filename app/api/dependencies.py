@@ -13,7 +13,12 @@ from app.db.sqlite import SQLiteStore
 from app.db.vector_store import FAISSVectorStore
 from app.docs.generator import DocumentationGenerator
 from app.llm.qa_service import QAService
-from app.rag.embeddings import EmbeddingProvider, SentenceTransformerEmbedder
+from app.rag.embeddings import (
+    CachedEmbedder,
+    EmbeddingCache,
+    EmbeddingProvider,
+    SentenceTransformerEmbedder,
+)
 from app.rag.retriever import CodeRetriever
 
 
@@ -51,7 +56,14 @@ def build_services(
         )
     else:
         object_storage = LocalObjectStorage(cfg.repomind_data_dir / "artifacts")
-    emb: EmbeddingProvider = embedder or SentenceTransformerEmbedder(cfg)
+    base_emb: EmbeddingProvider = embedder or SentenceTransformerEmbedder(cfg)
+    cache = EmbeddingCache(cfg.repomind_data_dir / "embedding_cache.db")
+    emb: EmbeddingProvider = CachedEmbedder(
+        base_emb,
+        cache,
+        model_name=getattr(base_emb, "model_name", cfg.embedding_model),
+        batch_size=cfg.embedding_batch_size,
+    )
     retriever = CodeRetriever(store, vector_store, emb)
     pipeline = AnalysisPipeline(cfg, store)
     qa_service = QAService(cfg, store, retriever)
