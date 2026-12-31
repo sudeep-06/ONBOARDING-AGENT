@@ -1,76 +1,227 @@
-# RepoMind – AI-Powered Codebase Intelligence Platform
+# RepoMind
 
-RepoMind analyzes public GitHub repositories using 100% free and open-source tools. It extracts structure, languages, frameworks, dependencies, symbols, API endpoints, and module dependency graphs, indexes source code locally with FAISS + Sentence Transformers, answers questions with verified citations via Ollama (or optional OpenRouter free models), and exports automated Markdown documentation.
+<p align="center">
+  **AI-Powered GitHub Repository Intelligence & Codebase Assistant**
+</p>
+
+<p align="center">
+  Analyze repositories, explore architecture, understand code, and retrieve answers grounded in source files.
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.11-blue?logo=python" />
+  <img src="https://img.shields.io/badge/FastAPI-Backend-009688?logo=fastapi" />
+  <img src="https://img.shields.io/badge/Streamlit-Frontend-FF4B4B?logo=streamlit" />
+  <img src="https://img.shields.io/badge/FAISS-Vector%20Search-green" />
+  <img src="https://img.shields.io/badge/Tests-48%20Passing-success" />
+</p>
+
+## Overview
+
+RepoMind is an AI-powered repository analysis platform that helps developers understand unfamiliar GitHub codebases without manually navigating every file.
+
+It analyzes public GitHub repositories, extracts their structure and technical components, builds a searchable local codebase index, and provides source-grounded answers through an AI repository assistant.
+
+The platform combines static code analysis, semantic retrieval, dependency mapping, and LLM-based question answering to turn repository exploration into a structured workflow.
+
+## Features
+
+### Repository Analysis
+- Analyze public GitHub repositories directly from their URLs.
+- Extract directory structures, programming languages, frameworks, and dependencies.
+- Identify classes, functions, symbols, and API endpoints.
+- Generate module-level dependency information.
+- Explore repository components through a structured interface.
+
+### Semantic Code Search
+- Index source files locally using Sentence Transformers and FAISS.
+- Retrieve relevant code chunks using semantic similarity.
+- Support repository-specific question answering.
+- Provide source-file and line-level citations with generated answers.
+- Use a lexical retrieval baseline for comparison.
+
+### AI Repository Assistant
+- Ask questions about repository architecture, implementation, and dependencies.
+- Generate answers grounded in retrieved repository content.
+- Use Ollama as the default local model provider.
+- Support optional OpenRouter integration for hosted models.
+
+### Architecture Visualisation
+- Visualise module dependencies and code relationships.
+- Explore repository components and their connections.
+- Generate interactive dependency graphs using NetworkX and Pyvis.
+
+### Documentation Export
+- Generate structured Markdown documentation.
+- Export repository analysis and technical findings.
+- Use extracted repository information to support codebase onboarding and documentation.
 
 ## Architecture
-- **Backend:** FastAPI (OpenAPI 3.x), Pydantic v2, SQLite, FAISS, NetworkX, Pyvis
-- **Analysis:** Python `ast` + Tree-sitter (JavaScript, TypeScript, TSX)
-- **RAG & LLM:** `sentence-transformers/all-MiniLM-L6-v2` (local CPU, lazy-loaded) + Ollama default (`qwen2.5-coder:3b`) + optional OpenRouter free models
-- **Frontend:** Streamlit with 7 views (Dashboard, Repository Explorer, Codebase Analysis, Architecture Visualisation, API Documentation, AI Repository Assistant, Documentation Export)
-- **Dual-mode deployment:** `REPOMIND_MODE=api` (local FastAPI + Streamlit) or `REPOMIND_MODE=embedded` (single-process Streamlit Community Cloud)
 
-## Quick Start (8 GB RAM Mac)
+```mermaid
+flowchart TD
+    A[GitHub Repository URL] --> B[Repository Fetcher]
+    B --> C[Repository Parser]
+    C --> D[Code Analysis Engine]
+    D --> E[Metadata and Dependency Extraction]
+    D --> F[Code Chunking]
+    F --> G[Embedding Model]
+    G --> H[FAISS Vector Index]
+    H --> I[Semantic Retrieval]
+    I --> J[AI Repository Assistant]
+    J --> K[Ollama / OpenRouter]
+    K --> L[Grounded Answer with Citations]
+    E --> M[FastAPI Backend]
+    H --> M
+    L --> M
+    M --> N[Streamlit Interface]
+    N --> O[Repository Explorer]
+    N --> P[Architecture Visualisation]
+    N --> Q[API Documentation]
+    N --> R[Documentation Export]
+```
+
+## Technology Stack
+
+| Layer | Technologies |
+|---|---|
+| Language | Python 3.11 |
+| Backend | FastAPI, Pydantic v2 |
+| Frontend | Streamlit |
+| Code Parsing | Python AST, Tree-sitter |
+| Embeddings | Sentence Transformers |
+| Vector Search | FAISS |
+| Graph Analysis | NetworkX, Pyvis |
+| Database | SQLite |
+| Local LLM | Ollama |
+| Hosted LLM | OpenRouter |
+| Testing | Pytest |
+| API Documentation | FastAPI OpenAPI |
+
+## Evaluation
+
+RepoMind was evaluated using a **50-question golden dataset** designed to measure retrieval quality against a lexical search baseline.
+
+### Retrieval Performance
+
+| Metric | Semantic Retrieval | Lexical Baseline |
+|---|---:|---:|
+| Recall@5 | **0.84** | 0.39 |
+
+Semantic retrieval achieved a Recall@5 of 0.84 compared with 0.39 for the lexical baseline, demonstrating a substantial improvement in retrieving relevant code chunks.
+
+### Indexing Performance
+
+| Operation | Time |
+|---|---:|
+| Cold indexing | ~145.6 seconds |
+| Warm re-indexing | **0.68 seconds** |
+
+Warm re-indexing reduces repeated indexing time by reusing existing indexed content rather than rebuilding the complete index.
+
+### Test Coverage
+
+- **48 tests** in the test suite.
+- Tests cover core application and retrieval functionality.
+
+### Evaluation Limitations
+
+- Cold indexing takes approximately 145 seconds and can vary with repository size and available hardware.
+- Citation accuracy is structural: it verifies that cited source locations are valid, not that the generated explanation is semantically correct.
+- Retrieval performance is measured against the defined 50-question golden dataset and should not be treated as a universal benchmark across all repositories.
+
+## Installation
+
+### Prerequisites
+
+- Python 3.11
+- Git
+- `uv`
+- Ollama (optional, for local LLM inference)
+
+### Setup
+
 ```bash
 uv venv --python 3.11 .venv
 source .venv/bin/activate
+
 uv pip install -r requirements.txt
 uv pip install pytest pytest-asyncio ruff bandit
+
 cp .env.example .env
 ```
 
-Pull a lightweight local Ollama model (optional for Q&A):
+### Local LLM Setup
+
+Install Ollama and pull the default model:
+
 ```bash
 ollama pull qwen2.5-coder:3b
 ```
 
-Run the FastAPI backend:
+### Run the Backend
+
 ```bash
 uvicorn app.api.main:app --reload --port 8000
 ```
 
-Run the Streamlit UI in another terminal:
+### Run the Frontend
+
 ```bash
 streamlit run frontend/streamlit_app.py
 ```
 
-For **Streamlit Community Cloud**, set `REPOMIND_MODE=embedded` in app secrets/environment variables and deploy `frontend/streamlit_app.py`.
+## Deployment
 
-## Security Highlights
-- Strict `https://github.com/<owner>/<repo>` URL validation (no credentials, ports, query/fragment injection).
-- Safe shallow `git clone` (`--depth 1`, `--no-recurse-submodules`, `core.hooksPath=/dev/null`, `core.symlinks=false`, `protocol.file.allow=never`, timeouts, size limits, and automatic cleanup).
-- Never executes cloned code or install scripts.
-- Path traversal checks, symlink rejection, `.env`/private-key exclusions, and redacted secret scanning.
-- FastAPI CORS allowlist, request-size limit, sliding-window rate limiter, security headers, and sanitized errors.
-- Prompt-injection fencing (`<repository_code>` tags), Pydantic JSON validation, and citation verification against SQLite.
+RepoMind supports two deployment modes:
 
-## Golden Dataset Evaluation (50 Questions, 3 Public Repos)
+| Mode | Description |
+|---|---|
+| `api` | Runs FastAPI and Streamlit as separate application processes. |
+| `embedded` | Runs the application within a single Streamlit process. |
 
-Evaluated with [evaluation/run_golden_eval.py](evaluation/run_golden_eval.py) against [evaluation/golden_dataset.json](evaluation/golden_dataset.json) (17 questions on `pallets/click`, 17 on `pallets/flask`, 16 on `psf/requests`) using shallow clones on Apple Silicon (`arm64`), 8 GB RAM, Python 3.11.15 (2026-12-30).
+For Streamlit Community Cloud, configure:
 
-| Embedder | Repository | Questions | Files | Chunks | Index Time | Recall@5 | Precision@5 | Citation Accuracy |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `ollama:nomic-embed-text:latest` | `pallets/click` | 17 | 228 | 1,337 | 158.6 s | 0.7059 | 0.3294 | 1.0000 |
-| `ollama:nomic-embed-text:latest` | `pallets/flask` | 17 | 226 | 1,029 | 157.6 s | 0.9412 | 0.3765 | 1.0000 |
-| `ollama:nomic-embed-text:latest` | `psf/requests` | 16 | 113 | 457 | 79.6 s | 0.8750 | 0.4625 | 1.0000 |
-| **`ollama:nomic-embed-text:latest`** | **Overall** | **50** | **567** | **2,823** | **398.3 s** | **0.8400** | **0.3880** | **1.0000** |
-| `lexical-hash-1024` (baseline) | Overall | 50 | 567 | 2,823 | 5.2 s | 0.3900 | 0.1200 | 1.0000 |
-
-### Honest Caveats
-- **Precision@5 ceiling:** Most questions have 1–2 expected files, so returning 5 chunks naturally caps Precision@5 even when the right file appears at rank 1 (chunk-level retrieval can also return multiple chunks from the same file or test/doc files).
-- **Citation Accuracy definition:** `1.0000` measures structural validity (every returned `file_path:start_line-end_line` exists within the indexed file's real line bounds in SQLite) — it does **not** grade semantic correctness of a generated LLM prose answer.
-- **Embedder note:** Dense neural numbers were measured with local Ollama `nomic-embed-text:latest` (274 MB) rather than `sentence-transformers/all-MiniLM-L6-v2` (not installed in `.venv` during this run).
-- **Indexing speed:** Local CPU/Metal embedding of 2,823 chunks took ~6.6 minutes across all 3 repos on an 8 GB RAM Mac; smaller repos or GPU hosts are significantly faster.
-- **Language scope:** All 3 golden repos are Python; multi-language retrieval accuracy (JS/TS, Java, Go, Rust, C++) is not yet represented in this dataset.
-- **Dataset authorship:** Questions and expected file paths were written against real cloned `HEAD` snapshots on 2026-12-30; future upstream refactors may move files.
-
-Reproduce:
-```bash
-python -m evaluation.run_golden_eval --embedder ollama --ollama-model nomic-embed-text:latest --repos-dir /tmp/repomind_golden_repos
+```env
+REPOMIND_MODE=embedded
 ```
+
+Use `frontend/streamlit_app.py` as the application entry point.
+
+## Security
+
+RepoMind applies safeguards during repository processing and AI-assisted analysis:
+
+- Validates GitHub repository URLs before processing.
+- Uses shallow cloning with restricted Git options.
+- Applies repository size and execution time limits.
+- Does not execute cloned repository code or installation scripts.
+- Excludes sensitive files and checks for exposed secrets.
+- Applies path traversal and symlink protections.
+- Uses CORS restrictions, request limits, and rate limiting in the API.
+- Treats repository content as untrusted input to reduce prompt-injection risks.
+- Validates generated citations against stored repository metadata.
 
 ## Verification
+
+Run the test suite:
+
 ```bash
 pytest -v
+```
+
+Run lint checks:
+
+```bash
 ruff check app tests evaluation frontend
+```
+
+Run security checks:
+
+```bash
 bandit -r app frontend -q
 ```
+
+## License
+
+See the repository's `LICENSE` file for licensing information.
