@@ -1,9 +1,10 @@
+<div align="center">
+
 # RepoMind
 
-<p align="center">
-  **AI-Powered GitHub Repository Intelligence & Codebase Assistant**
-</p>
+### AI-Powered Codebase Intelligence and Repository Analysis Platform.
 
+<div align="center">
 <p align="center">
   Analyze repositories, explore architecture, understand code, and retrieve answers grounded in source files.
 </p>
